@@ -1,10 +1,13 @@
 package containerdexecutor
 
 import (
+	"context"
 	"testing"
 
 	ctd "github.com/containerd/containerd/v2/client"
+	"github.com/moby/buildkit/executor"
 	gatewayapi "github.com/moby/buildkit/frontend/gateway/pb"
+	"github.com/stretchr/testify/require"
 )
 
 func TestContainerdUnknownExitStatus(t *testing.T) {
@@ -13,4 +16,19 @@ func TestContainerdUnknownExitStatus(t *testing.T) {
 	if ctd.UnknownExitStatus != gatewayapi.UnknownExitStatus {
 		t.Fatalf("containerd.UnknownExitStatus != errdefs.UnknownExitStatus")
 	}
+}
+
+func TestContainerdRunInvalidContainerID(t *testing.T) {
+	t.Parallel()
+
+	w := &containerdExecutor{
+		root:    t.TempDir(),
+		running: make(map[string]*containerState),
+	}
+
+	for _, id := range []string{"../escape", "../../../../etc/cron.d/x", "a/b", "foo-bar"} {
+		_, err := w.Run(context.TODO(), id, executor.Mount{}, nil, executor.ProcessInfo{}, nil)
+		require.ErrorContains(t, err, "invalid container id", "id %q", id)
+	}
+	require.Empty(t, w.running)
 }
